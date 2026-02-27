@@ -23,15 +23,15 @@ SnekObject *new_snek_float(float value)
 SnekObject *new_snek_string(char *value)
 {
     SnekObject *obj = malloc(sizeof(SnekObject));
+    if(!obj) return NULL;
+
     char *ptr = malloc(strlen(value) + 1);
-    if (!obj || !ptr)
+    if (!ptr)
     {
         free(obj);
         return NULL;
     }
-
     strcpy(ptr, value);
-
     obj->kind = STRING;
     obj->data.v_string = ptr;
     return obj;
@@ -44,7 +44,7 @@ SnekObject *new_snek_vector3(SnekObject *x, SnekObject *y, SnekObject *z)
 
     SnekObject *obj = malloc(sizeof(SnekObject));
     if (!obj)
-        return;
+        return NULL;
 
     obj->kind = VEC3;
     obj->data.v_vector3.x = x;
@@ -173,7 +173,47 @@ SnekObject *snek_add(SnekObject *a, SnekObject *b)
             return NULL;
         }
 
+    case VEC3:
+        switch (b->kind)
+        {
+        case VEC3:
+        {
+            SnekObject *x = snek_add(a->data.v_vector3.x, b->data.v_vector3.x);
+            SnekObject *y = snek_add(a->data.v_vector3.y, b->data.v_vector3.y);
+            SnekObject *z = snek_add(a->data.v_vector3.z, b->data.v_vector3.z);
+            if (!x || !y || !z)
+                return NULL;
+            return new_snek_vector3(x, y, z);
+        }
+
+        default:
+            return NULL;
+        }
+    case ARRAY:
+        switch (b->kind)
+        {
+        case ARRAY:
+        {
+
+            SnekObject *obj = new_snek_array(a->data.v_array.size + b->data.v_array.size);
+
+            for (int i = 0; i < a->data.v_array.size; i++)
+            {
+                snek_array_set(obj, i, a->data.v_array.elements[i]);
+            };
+
+            for (int i = 0; i < a->data.v_array.size; i++)
+            {
+                snek_array_set(obj, i + a->data.v_array.size, b->data.v_array.elements[i]);
+            };
+            return obj;
+        }
+
+        default:
+            return NULL;
+        }
+
     default:
-        break;
+        return NULL;
     }
 }
