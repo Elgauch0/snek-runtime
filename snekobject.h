@@ -39,6 +39,7 @@ typedef struct
 {
     SnekObjectKind kind;
     SnekObjectData data;
+    int refcount;
 
 } SnekObject;
 

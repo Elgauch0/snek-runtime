@@ -1,6 +1,14 @@
 #include "snekobject.h"
 #include <stdbool.h>
 
+SnekObject *new_snek_object()
+{
+    SnekObject *obj = calloc(sizeof(SnekObject), 1);
+    if (!obj)
+        return NULL;
+    obj->refcount = 1;
+    return obj;
+}
 SnekObject *new_snek_integer(int value)
 {
     SnekObject *obj = malloc(sizeof(SnekObject));
@@ -23,7 +31,8 @@ SnekObject *new_snek_float(float value)
 SnekObject *new_snek_string(char *value)
 {
     SnekObject *obj = malloc(sizeof(SnekObject));
-    if(!obj) return NULL;
+    if (!obj)
+        return NULL;
 
     char *ptr = malloc(strlen(value) + 1);
     if (!ptr)
@@ -47,6 +56,9 @@ SnekObject *new_snek_vector3(SnekObject *x, SnekObject *y, SnekObject *z)
         return NULL;
 
     obj->kind = VEC3;
+    refcount_inc(x);
+    refcount_inc(y);
+    refcount_inc(z);
     obj->data.v_vector3.x = x;
     obj->data.v_vector3.y = y;
     obj->data.v_vector3.z = z;
@@ -74,6 +86,55 @@ SnekObject *new_snek_array(size_t size)
     return obj;
 }
 
+void refcount_inc(SnekObject *obj)
+{
+    if (!obj)
+        return NULL;
+    obj->refcount++;
+}
+
+void refcount_dec(SnekObject *obj)
+{
+    if (!obj)
+        return NULL;
+    obj->refcount--;
+    if (!obj->refcount)
+    {
+        refcount_free(obj);
+    }
+}
+
+void refcount_free(SnekObject *obj)
+{
+    if (!obj)
+        return NULL;
+
+    switch (obj->kind)
+    {
+    case STRING:
+        free(obj->data.v_string);
+        free(obj);
+        break;
+    case VEC3:
+        refcount_dec(obj->data.v_vector3.x);
+        refcount_dec(obj->data.v_vector3.y);
+        refcount_dec(obj->data.v_vector3.z);
+    case ARRAY:
+        for (int i = 0; i < obj->data.v_array.size; i++)
+        {
+            refcount_dec(obj->data.v_array.elements[i]);
+        }
+        free(obj->data.v_array.elements);
+        break;
+    case INTEGER:
+    case FLOAT:
+
+    default:
+        return NULL;
+    }
+    free(obj);
+}
+
 bool snek_array_set(SnekObject *snek_obj, size_t index, SnekObject *value)
 {
     if (!snek_obj || !value)
@@ -82,7 +143,13 @@ bool snek_array_set(SnekObject *snek_obj, size_t index, SnekObject *value)
         return false;
     if (snek_obj->data.v_array.size <= index)
         return false;
+    refcount_inc(value);
+    if (snek_obj->data.v_array.elements[index])
+    {
+        refcount_dec(snek_obj->data.v_array.elements[index]);
+    }
     snek_obj->data.v_array.elements[index] = value;
+
     return true;
 }
 
